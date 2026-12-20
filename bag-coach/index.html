@@ -39,6 +39,14 @@
   svg{width:100%;height:auto;display:block}
   .controls{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;padding:4px 12px 14px}
   button{appearance:none;border:1px solid var(--border);background:var(--panel2);color:var(--text);font-weight:800;border-radius:12px;padding:12px 16px;cursor:pointer;font-size:15px}
+  .controls button{min-height:58px;min-width:118px;font-size:17px}
+  #micBtn{min-height:58px;font-size:17px}
+  #micBtn.listening{background:var(--danger);color:#2b0606;border-color:transparent}
+  #micStatus{font-size:14px;color:var(--muted)}
+  #micStatus .live{color:var(--good);font-weight:800}
+  .cmds{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;padding:0 12px 12px}
+  .cmds span{font-size:13px;border:1px solid var(--border);border-radius:999px;padding:5px 9px;background:var(--panel);color:var(--muted)}
+  .cmds b{color:var(--accent)}
   button:hover{filter:brightness(1.15)}
   button.primary{background:var(--accent);color:#06222b;border-color:transparent}
   button[aria-pressed="true"]{background:var(--accent2);color:#2b0716;border-color:transparent}
@@ -143,6 +151,7 @@
           </select>
         </label>
         <button id="voiceTestBtn">Test voice</button>
+        <button id="micBtn" aria-pressed="false">Enable voice commands</button>
         <button id="fsBtn">Fullscreen</button>
         <label style="display:flex;align-items:center;gap:6px;font-size:14px;color:var(--muted)">Tempo
           <select id="tempoSel">
@@ -152,6 +161,11 @@
           </select>
         </label>
       </div>
+      <div style="text-align:center;padding:0 12px 6px"><span id="micStatus">Voice commands off. Tap Enable before putting gloves on, then just speak.</span></div>
+      <div class="cmds" aria-label="Voice commands">
+        <span>Say <b>"pause"</b></span><span><b>"resume"</b></span><span><b>"next"</b></span><span><b>"skip phase"</b></span><span><b>"time"</b></span><span><b>"slow"</b> / <b>"normal"</b> / <b>"fast"</b></span><span><b>"reset"</b></span>
+      </div>
+      <div style="text-align:center;padding:0 12px 14px;color:var(--muted);font-size:13px">Glove backup: tap the big timer area with a knuckle to pause or resume.</div>
     </div>
   </section>
 
@@ -442,6 +456,89 @@
   $("voiceTestBtn").addEventListener("click", function(){
     if(voiceMode()==="off") voiceSel.value="coach";
     speak("Open Bag Coach. Round one. Jab, cross. Hands back to your cheeks.");
+  });
+  // Voice commands (hands-free with gloves on)
+  var micBtn=$("micBtn"), micStatus=$("micStatus");
+  var recognition=null, micOn=false, micRestartTimer=null;
+  function setMicStatus(html){ micStatus.innerHTML=html; }
+  function advanceSegment(){
+    var cs=currentSegment(), phase=PHASES[state.idx];
+    if(cs && cs.idx < phase.segments.length-1){
+      state.seconds = Math.max(1, Math.round(phase.seconds - (cs.idx+1)*cs.segLen));
+      syncSegment(true); render();
+    } else {
+      nextPhase();
+    }
+  }
+  function timeReport(){
+    var phase=PHASES[state.idx], cs=currentSegment();
+    var m=Math.floor(state.seconds/60), s=state.seconds%60;
+    var t=(m>0? m+" minute"+(m===1?"":"s")+" ":"")+(s>0? s+" seconds":"").trim();
+    speak((cs? cs.seg.title+". " : phase.label+". ")+t+" left.");
+  }
+  function handleCommand(raw){
+    var text=(" "+raw.toLowerCase().replace(/[^a-z ]/g," ")+" ").replace(/\s+/g," ");
+    var speaking = ("speechSynthesis" in window) && window.speechSynthesis.speaking;
+    var urgent = / (pause|stop) /.test(text);
+    if(speaking && !urgent) return;
+    if(urgent){ if(state.running){ pause(); beep(440,200); speak("Paused."); } return; }
+    if(/ slow /.test(text)){ tempoSel.value="700"; tempoSel.dispatchEvent(new Event("change")); speak("Slow tempo."); return; }
+    if(/ normal /.test(text)){ tempoSel.value="520"; tempoSel.dispatchEvent(new Event("change")); speak("Normal tempo."); return; }
+    if(/ fast /.test(text)){ tempoSel.value="390"; tempoSel.dispatchEvent(new Event("change")); speak("Fast tempo."); return; }
+    if(/ (resume|continue|start|go) /.test(text)){ if(!state.running && !state.done){ beep(880,150); start(); } return; }
+    if(/ skip (phase|round) /.test(text) || / skip /.test(text) && !currentSegment()){ speak("Skipping phase."); nextPhase(); return; }
+    if(/ (next|skip) /.test(text)){ speak("Next."); advanceSegment(); return; }
+    if(/ reset /.test(text)){ reset(); speak("Reset. Ready when you are."); return; }
+    if(/ time /.test(text) || / how long /.test(text)){ timeReport(); return; }
+    if(/ voice off /.test(text)){ voiceSel.value="off"; if("speechSynthesis" in window) window.speechSynthesis.cancel(); setMicStatus("Voice prompts off. <span class='live'>Listening</span> for commands. Say \"voice on\" to restore prompts."); return; }
+    if(/ voice on /.test(text)){ voiceSel.value="coach"; speak("Voice prompts on."); return; }
+  }
+  function startRecognition(){
+    var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if(!SR){
+      setMicStatus("Voice commands are not supported in this browser. Use the big buttons or tap the timer area with a knuckle.");
+      micBtn.disabled=true; return;
+    }
+    recognition=new SR();
+    recognition.continuous=true; recognition.interimResults=false; recognition.lang="en-US"; recognition.maxAlternatives=1;
+    recognition.onresult=function(e){
+      for(var i=e.resultIndex;i<e.results.length;i++){
+        if(e.results[i].isFinal) handleCommand(e.results[i][0].transcript);
+      }
+    };
+    recognition.onerror=function(e){
+      if(e.error==="not-allowed" || e.error==="service-not-allowed"){
+        micOn=false; micBtn.classList.remove("listening"); micBtn.textContent="Enable voice commands"; micBtn.setAttribute("aria-pressed","false");
+        setMicStatus("Microphone permission was blocked. Allow the microphone for this site in Chrome site settings, then tap Enable again.");
+      }
+    };
+    recognition.onend=function(){
+      if(micOn){
+        micRestartTimer=setTimeout(function(){ try{ recognition.start(); }catch(e){} }, 350);
+      }
+    };
+    try{
+      recognition.start();
+      micOn=true; micBtn.classList.add("listening"); micBtn.textContent="Voice commands: listening"; micBtn.setAttribute("aria-pressed","true");
+      setMicStatus("<span class='live'>Listening.</span> Say \"pause\", \"resume\", \"next\", \"skip phase\", \"time\", \"slow\", \"fast\", or \"reset\".");
+      speak("Voice commands on. Say pause or resume any time.");
+    }catch(e){
+      setMicStatus("Could not start the microphone. Tap Enable again and allow microphone access.");
+    }
+  }
+  function stopRecognition(){
+    micOn=false;
+    if(micRestartTimer) clearTimeout(micRestartTimer);
+    if(recognition){ try{ recognition.stop(); }catch(e){} recognition=null; }
+    micBtn.classList.remove("listening"); micBtn.textContent="Enable voice commands"; micBtn.setAttribute("aria-pressed","false");
+    setMicStatus("Voice commands off. Tap Enable before putting gloves on, then just speak.");
+  }
+  micBtn.addEventListener("click", function(){ micOn ? stopRecognition() : startRecognition(); });
+  // Glove backup: knuckle-tap the stage (not on a control) toggles pause/resume
+  stage.addEventListener("click", function(e){
+    if(e.target.closest("button,select,label,a")) return;
+    if(state.done) return;
+    state.running ? pause() : start();
   });
   $("fsBtn").addEventListener("click", function(){
     try{ if(document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen(); }catch(e){}
