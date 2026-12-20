@@ -75,7 +75,7 @@
     <h1>Open <span>Bag Coach</span></h1>
     <p>Follow-along upright bag workout. Animated coach, round timer, combo callouts. No trackers. No subscription.</p>
   </div>
-  <div class="badge">Starter · 4 rounds · ~22 min</div>
+  <div class="badge">Starter · 4 rounds · ~24 min</div>
 </header>
 
 <main>
@@ -187,7 +187,14 @@
     3:{name:"Lead Hook", arm:"armLead", dx:132, dy:52, label:"3 · HOOK"}
   };
   var PHASES = [
-    {type:"warmup", label:"Warm-up", seconds:180, combo:[1,2], names:"Shadow 1 - 2, easy", cues:["Bounce lightly. No bag contact yet.","Arm circles between shadow combos.","Step in, step out. Find your range."]},
+    {type:"warmup", label:"Warm-up", seconds:300, combo:[1,2], names:"5-minute guided warm-up", cues:["Follow each warm-up move as it changes."],
+     segments:[
+       {title:"Walk + Arm Circles", instruction:"March in place. Big arm circles, forward then backward.", cue:"Loose shoulders. Reverse direction halfway through.", anim:"circles", combo:[]},
+       {title:"Shoulder Rolls + Torso Turns", instruction:"Roll your shoulders. Turn your torso left and right.", cue:"Slow and easy. Breathe out as you turn.", anim:"rolls", combo:[]},
+       {title:"Shadow 1 - 2 Slow", instruction:"Shadow jab-cross. Step in, step out. No bag yet.", cue:"Find your range. Hands back to your cheeks.", anim:"shadow", combo:[1,2]},
+       {title:"Bounce + Easy Shadowboxing", instruction:"Light bounce. Easy shadowboxing, breathe through your nose.", cue:"Stay relaxed. Shake out your arms between combos.", anim:"bounce", combo:[1,2]},
+       {title:"Light Bag Taps 1 - 2", instruction:"Touch the bag at about 30% power. Jab, cross, reset.", cue:"Tap, do not push. Step out after each combo.", anim:"taps", combo:[1,2]}
+     ]},
     {type:"work", round:1, label:"Round 1", seconds:180, combo:[1,2], names:"Jab - Cross", cues:["Step in with the jab.","Turn your back foot on the cross.","Hands straight back to your cheeks."]},
     {type:"rest", label:"Rest", seconds:60, combo:[], names:"Walk, shake your arms, sip water", cues:["Breathe slow. Shoulders down."]},
     {type:"work", round:2, label:"Round 2", seconds:180, combo:[1,2,3], names:"Jab - Cross - Lead Hook", cues:["Pivot your lead foot on the hook.","Keep the hook compact, elbow up.","Do not push the bag. Hit and retract."]},
@@ -195,16 +202,25 @@
     {type:"work", round:3, label:"Round 3", seconds:180, combo:[1,1,2], names:"Double Jab - Cross", cues:["First jab measures range.","Second jab steps you in.","Circle out after the cross."]},
     {type:"rest", label:"Rest", seconds:60, combo:[], names:"Walk, shake your arms, sip water", cues:["Breathe slow. Shoulders down."]},
     {type:"work", round:4, label:"Round 4", seconds:180, combo:[2,3,2], names:"Cross - Lead Hook - Cross", cues:["Stay light on your feet.","Turn, do not lean.","Last 20 seconds: light fast 1-2s only if you feel steady."]},
-    {type:"cooldown", label:"Cooldown", seconds:120, combo:[1,2], names:"Easy shadowboxing", cues:["No bag contact. Slow it right down.","Chest opener, then shoulder stretches.","Nice work. Log how you felt."]}
+    {type:"cooldown", label:"Cooldown", seconds:120, combo:[1,2], names:"Shadowboxing and stretches", cues:["Slow it right down."],
+     segments:[
+       {title:"Easy Shadowboxing", instruction:"No bag contact. Slow shadow 1-2.", cue:"Bring your breathing down.", anim:"shadow", combo:[1,2]},
+       {title:"Chest Opener", instruction:"Clasp hands behind your back. Open your chest.", cue:"Gentle stretch. No bouncing.", anim:"stretch-chest", combo:[]},
+       {title:"Shoulder Stretch", instruction:"Pull one arm across your chest. Switch sides halfway.", cue:"Easy pressure. Breathe slow.", anim:"stretch-shoulder", combo:[]},
+       {title:"Walk + Breathe", instruction:"Walk in place. Shake out arms and shoulders.", cue:"Nice work. Log how you felt.", anim:"rolls", combo:[]}
+     ]}
   ];
   var $ = function(id){ return document.getElementById(id); };
   var stage=$("stage"), timerEl=$("timer"), comboEl=$("combo"), namesEl=$("comboNames"), cueEl=$("cue"),
       phaseEl=$("phaseLabel"), fillEl=$("progressFill"), startBtn=$("startBtn"), voiceSel=$("voiceSel"),
       tempoSel=$("tempoSel"), punchLabel=$("punchLabel");
-  var state = { idx:0, seconds:PHASES[0].seconds, running:false, done:false, cueIdx:0, comboTimer:null, tickTimer:null, wakeLock:null };
+  var state = { idx:0, seconds:PHASES[0].seconds, running:false, done:false, cueIdx:0, segIdx:-1, comboTimer:null, tickTimer:null, animTimer:null, wakeLock:null };
 
   // Round dots + list
   var dotsEl=$("roundDots"), listEl=$("roundList");
+  var warmRow=document.createElement("div"); warmRow.className="round"; warmRow.id="warmup-row";
+  warmRow.innerHTML="<b>Warm-up</b> · 5 minutes<small>Walk + arm circles, shoulder rolls + torso turns, shadow 1-2, bounce + shadowboxing, light bag taps.</small>";
+  listEl.appendChild(warmRow);
   PHASES.filter(function(p){return p.type==="work";}).forEach(function(p){
     var d=document.createElement("div"); d.className="dot"; d.id="dot-"+p.round; dotsEl.appendChild(d);
     var r=document.createElement("div"); r.className="round"; r.id="round-"+p.round;
@@ -241,39 +257,105 @@
     $("armRear").style.transform="translate(0px,0px)";
     punchLabel.textContent="";
   }
-  function throwPunch(n){
+  function throwPunch(n, contact){
     var p=PUNCH[n]; if(!p) return;
     resetArms();
     punchLabel.textContent=p.label;
     speakPunch(n);
     var arm=$(p.arm);
     arm.style.transform="translate("+p.dx+"px,"+p.dy+"px)";
-    stage.classList.remove("hit"); void stage.offsetWidth; stage.classList.add("hit");
-    beep(n===3?520:640, 70);
-    setTimeout(resetArms, 260);
+    if(contact !== false){
+      stage.classList.remove("hit"); void stage.offsetWidth; stage.classList.add("hit");
+      beep(n===3?520:640, 70);
+    }
+    setTimeout(function(){ resetArms(); var cs=currentSegment(); if(cs && !cs.seg.combo.length) punchLabel.textContent=cs.seg.title.toUpperCase(); }, 260);
+  }
+  function currentSegment(){
+    var phase=PHASES[state.idx];
+    if(!phase.segments) return null;
+    var segLen = phase.seconds / phase.segments.length;
+    var elapsed = phase.seconds - state.seconds;
+    var idx = Math.min(phase.segments.length-1, Math.floor(elapsed / segLen));
+    return { seg: phase.segments[idx], idx: idx, segLen: segLen, elapsedInSeg: elapsed - idx*segLen };
+  }
+  function stopAnim(){
+    if(state.animTimer){ clearInterval(state.animTimer); state.animTimer=null; }
+    $("boxer").style.transform="";
+    resetArms();
+  }
+  function startSegmentAnim(seg){
+    stopAnim();
+    if(!seg) return;
+    var boxer=$("boxer"), lead=$("armLead"), rear=$("armRear");
+    stage.classList.toggle("bounce", seg.anim==="bounce" || seg.anim==="shadow" || seg.anim==="taps");
+    if(seg.anim==="circles"){
+      var a=0;
+      state.animTimer=setInterval(function(){
+        a+=0.32;
+        lead.style.transform="translate("+(Math.cos(a)*26)+"px,"+(Math.sin(a)*26)+"px)";
+        rear.style.transform="translate("+(Math.cos(a+0.6)*20)+"px,"+(Math.sin(a+0.6)*20)+"px)";
+        boxer.style.transform="translateY("+(Math.abs(Math.sin(a*2))*-4)+"px)";
+      },60);
+    } else if(seg.anim==="rolls"){
+      var t=0;
+      state.animTimer=setInterval(function(){
+        t+=0.14;
+        var s=Math.sin(t);
+        boxer.style.transform="rotate("+(s*6)+"deg)";
+        lead.style.transform="translate(0px,"+(s*8)+"px)";
+        rear.style.transform="translate(0px,"+(-s*8)+"px)";
+      },60);
+    } else if(seg.anim==="stretch-chest"){
+      lead.style.transform="translate(34px,-14px)";
+      rear.style.transform="translate(-34px,-14px)";
+    } else if(seg.anim==="stretch-shoulder"){
+      lead.style.transform="translate(-26px,16px)";
+      rear.style.transform="translate(10px,4px)";
+    }
   }
   function runCombo(){
     var phase=PHASES[state.idx];
-    if(!state.running || state.done || !phase.combo.length) return;
+    if(!state.running || state.done) return;
+    var cs=currentSegment();
+    var combo = cs ? cs.seg.combo : phase.combo;
+    if(!combo || !combo.length) return;
+    var contact = cs ? (cs.seg.anim==="taps") : true;
+    if(phase.type==="work") contact=true;
     var tempo=parseInt(tempoSel.value,10)||520;
-    phase.combo.forEach(function(n,i){
-      setTimeout(function(){ if(state.running) throwPunch(n); }, i*tempo);
+    combo.forEach(function(n,i){
+      setTimeout(function(){ if(state.running) throwPunch(n, contact); }, i*tempo);
     });
-    var cycle = phase.combo.length*tempo + 1400;
+    var cycle = combo.length*tempo + 1400;
     state.comboTimer=setTimeout(runCombo, cycle);
   }
   function stopCombo(){ if(state.comboTimer){ clearTimeout(state.comboTimer); state.comboTimer=null; } resetArms(); }
+  function syncSegment(announce){
+    var cs=currentSegment();
+    if(!cs){ if(state.segIdx!==-1){ state.segIdx=-1; stopAnim(); } return; }
+    if(cs.idx!==state.segIdx){
+      state.segIdx=cs.idx;
+      stopCombo();
+      startSegmentAnim(cs.seg);
+      punchLabel.textContent=cs.seg.title.toUpperCase();
+      if(announce && state.running){
+        beep(760,120);
+        speak(cs.seg.title+". "+cs.seg.instruction);
+      }
+      if(state.running) runCombo();
+    }
+  }
   function render(){
     var phase=PHASES[state.idx];
+    var cs = state.done ? null : currentSegment();
     timerEl.textContent = state.done ? "Done" : fmt(state.seconds);
-    phaseEl.textContent = state.done ? "Workout complete" : phase.label + (phase.type==="work" ? " of 4" : "");
-    comboEl.textContent = state.done ? "Nice work" : (phase.combo.length ? phase.combo.join(" - ") : "Rest");
-    namesEl.textContent = state.done ? "Cooldown stretches, water, log how you felt" : phase.names;
-    cueEl.textContent = state.done ? "Energy, breathing, wrists, shoulders: note it for next time." : phase.cues[state.cueIdx % phase.cues.length];
+    phaseEl.textContent = state.done ? "Workout complete" : phase.label + (phase.type==="work" ? " of 4" : "") + (cs ? " · " + cs.seg.title : "");
+    comboEl.textContent = state.done ? "Nice work" : (cs ? cs.seg.title : (phase.combo.length ? phase.combo.join(" - ") : "Rest"));
+    namesEl.textContent = state.done ? "Cooldown stretches, water, log how you felt" : (cs ? cs.seg.instruction : phase.names);
+    cueEl.textContent = state.done ? "Energy, breathing, wrists, shoulders: note it for next time." : (cs ? cs.seg.cue : phase.cues[state.cueIdx % phase.cues.length]);
     var total = state.done ? 1 : phase.seconds;
     fillEl.style.width = state.done ? "100%" : Math.round((1 - state.seconds/total)*100) + "%";
     startBtn.textContent = state.running ? "Running" : (state.done ? "Done" : (state.idx===0 && state.seconds===PHASES[0].seconds ? "Start" : "Resume"));
-    stage.classList.toggle("bounce", state.running && !state.done);
+    if(!cs) stage.classList.toggle("bounce", state.running && !state.done);
     PHASES.filter(function(p){return p.type==="work";}).forEach(function(p){
       var dot=$("dot-"+p.round), row=$("round-"+p.round);
       var phaseIdx=PHASES.indexOf(p);
@@ -285,8 +367,8 @@
     var phase=PHASES[state.idx];
     if(phase.type==="work") speak(phase.label+". "+phase.names+". "+phase.cues[0]);
     else if(phase.type==="rest") speak("Rest. Walk, shake your arms, breathe.");
-    else if(phase.type==="warmup") speak("Warm up. Easy shadow boxing. Jab, cross. No bag contact yet.");
-    else if(phase.type==="cooldown") speak("Cooldown. Easy shadow boxing, then stretch.");
+    else if(phase.type==="warmup") speak("Warm up. Five minutes. Walk in place and arm circles.");
+    else if(phase.type==="cooldown") speak("Cooldown. Easy shadow boxing, then stretches.");
   }
   function voiceTick(){
     var phase=PHASES[state.idx], s=state.seconds;
@@ -299,12 +381,12 @@
       else speak("Ten seconds.");
     }
     if(s>0 && s<=3) speak(String(s));
-    if(s>0 && s%30===0 && s!==30 && phase.combo.length){
+    if(s>0 && s%30===0 && s!==30 && phase.combo.length && !phase.segments){
       speak(phase.cues[state.cueIdx % phase.cues.length]);
     }
   }
   function nextPhase(){
-    stopCombo();
+    stopCombo(); stopAnim(); state.segIdx=-1;
     if(state.idx >= PHASES.length-1){
       state.done=true; state.running=false;
       if(state.tickTimer) clearInterval(state.tickTimer);
@@ -312,14 +394,18 @@
       render(); return;
     }
     state.idx++; state.seconds=PHASES[state.idx].seconds; state.cueIdx=0;
-    beep(990,200); announcePhase(); render();
-    if(state.running) runCombo();
+    beep(990,200); announcePhase(); syncSegment(false); render();
+    if(state.running && !currentSegment()) runCombo();
   }
   function tick(){
     if(state.seconds>0){
       state.seconds--;
       if(state.seconds===10) beep(660,150);
       if(state.seconds%30===0 && state.seconds>0){ state.cueIdx++; }
+      var cs=currentSegment();
+      if(cs && cs.seg.anim==="circles" && Math.round(cs.elapsedInSeg)===30) speak("Reverse your arm circles.");
+      if(cs && cs.seg.anim==="stretch-shoulder" && Math.round(cs.elapsedInSeg)===15) speak("Switch sides.");
+      syncSegment(true);
       voiceTick();
       render(); return;
     }
@@ -333,11 +419,11 @@
     if(!state.running){
       state.running=true; requestWake();
       state.tickTimer=setInterval(tick,1000);
-      beep(880,150); announcePhase(); runCombo(); render();
+      beep(880,150); announcePhase(); syncSegment(false); if(!currentSegment()) runCombo(); render();
     }
   }
   function pause(){
-    state.running=false; stopCombo();
+    state.running=false; stopCombo(); stopAnim(); state.segIdx=-1;
     if(state.tickTimer) clearInterval(state.tickTimer);
     if("speechSynthesis" in window) window.speechSynthesis.cancel();
     render();
