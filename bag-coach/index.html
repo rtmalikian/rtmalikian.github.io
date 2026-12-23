@@ -77,6 +77,12 @@
   #punchLabel{font-weight:900}
   .workoutPicker{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;padding:12px 12px 0}
   .workoutPicker button{min-height:54px;font-size:16px;flex:1;min-width:150px}
+  .workoutPicker select{min-height:54px;font-size:16px;flex:2;min-width:190px}
+  .progressRow{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;align-items:center;padding:10px 12px 0}
+  .progressRow .plabel{font-size:13px;color:var(--muted);font-weight:700}
+  .pchip{min-width:40px;min-height:40px;padding:6px 0;border-radius:999px;font-size:14px}
+  .pchip.done{background:var(--good);color:#052e1f;border-color:transparent}
+  .pchip.current{outline:2px solid var(--accent)}
   #footCue{margin:10px 12px 0;padding:10px 12px;border:1px solid rgba(34,211,238,.5);background:rgba(34,211,238,.09);border-radius:12px;font-size:16px;font-weight:800;line-height:1.4;text-align:center}
   #footCue span{color:var(--accent)}
   #legLead,#legRear,#shoeLead,#shoeRear{transition:transform .18s ease-out}
@@ -107,8 +113,13 @@
   <section class="card">
     <div class="stage" id="stage">
       <div class="workoutPicker" role="group" aria-label="Choose workout">
-        <button id="w1Btn" aria-pressed="true">Workout 1 · Starter</button>
-        <button id="w2Btn" aria-pressed="false">Workout 2 · Footwork</button>
+        <select id="workoutSel" aria-label="Choose workout"></select>
+        <button id="nextWorkoutBtn">Next workout</button>
+      </div>
+      <div class="progressRow" aria-label="Workout progress">
+        <span class="plabel">Progress</span>
+        <span id="progressChips"></span>
+        <button id="markDoneBtn" class="pchip" style="min-width:96px">Mark done</button>
       </div>
       <div class="phasebar">
         <div id="phaseLabel">Ready when you are</div>
@@ -234,7 +245,7 @@
       <span class="chip"><b>1</b> Jab</span>
       <span class="chip"><b>2</b> Cross</span>
       <span class="chip"><b>3</b> Lead hook</span>
-      <span class="chip"><b>SLIP</b> Head off line</span>
+      <span class="chip"><b>5</b> Lead uppercut</span><span class="chip"><b>6</b> Rear uppercut</span><span class="chip"><b>SLIP</b> Head off line</span>
       <span class="chip"><b>OUT</b> Step out</span>
       <span class="chip"><b>CIRCLE</b> Angle left</span>
       <span class="chip" id="powerChip">Power: 50-60%</span>
@@ -267,9 +278,16 @@
     3:{name:"Lead Hook", arm:"armLead", dx:132, dy:52, label:"3 \u00b7 HOOK", foot:"Lead heel lifts and the lead foot pivots. Knee turns in with the hook.", explain:"3, lead hook. Left arm bent like a hook, swing it around the side of the bag and pivot your left foot."},
     "S":{name:"Slip", arm:null, label:"SLIP", foot:"Feet stay planted. Bend your knees, shift weight to the rear foot, head off the centre line.", explain:"Slip. Bend your knees and move your head off the centre line. Feet stay planted, do not lean at the waist."},
     "O":{name:"Step Out", arm:null, label:"STEP OUT", foot:"Rear foot steps back first, lead foot follows. Same stance, never cross your feet.", explain:"Step out. Right foot steps back first, left foot follows. Same stance, hands up."},
-    "C":{name:"Circle Left", arm:null, label:"CIRCLE LEFT", foot:"Lead foot steps left, rear foot follows. Keep your stance width, do not cross your feet.", explain:"Circle left. Left foot steps to your left, right foot follows. New angle, still facing the bag."}
+    "C":{name:"Circle Left", arm:null, label:"CIRCLE LEFT", foot:"Lead foot steps left, rear foot follows. Keep your stance width, do not cross your feet.", explain:"Circle left. Left foot steps to your left, right foot follows. New angle, still facing the bag."},
+    5:{name:"Lead Uppercut", arm:"armLead", dx:118, dy:78, label:"5 \u00b7 LEAD UPPERCUT", foot:"Bend your knees, lead heel lifts and pivots as the punch rises.", explain:"5, lead uppercut. Bend your knees, left hand drops a little then drives up under the bag, palm facing you."},
+    6:{name:"Rear Uppercut", arm:"armRear", dx:126, dy:72, label:"6 \u00b7 REAR UPPERCUT", foot:"Bend your knees, rear heel lifts and turns as the punch rises.", explain:"6, rear uppercut. Bend your knees, right hand drives up under the bag, turn your right heel and hips."},
+    "D":{name:"Circle Right", arm:null, label:"CIRCLE RIGHT", foot:"Rear foot steps right first, lead foot follows. Keep your stance width, do not cross.", explain:"Circle right. Right foot steps to your right first, left foot follows. New angle, still facing the bag."},
+    "R":{name:"Roll Under", arm:null, label:"ROLL UNDER", foot:"Feet stay planted. Bend your knees and roll your head under in a U shape.", explain:"Roll under. Bend your knees, dip and roll your head under in a U shape, hands up, feet planted."},
+    "P":{name:"Pivot Left", arm:null, label:"PIVOT LEFT", foot:"Pivot on the ball of your lead foot. Rear foot swings around to the new angle.", explain:"Pivot left. Turn on the ball of your left foot and swing your right foot around. You finish facing the bag from a new angle."},
+    "1B":{name:"Body Jab", arm:"armLead", dx:140, dy:94, label:"1B \u00b7 BODY JAB", foot:"Step in with the lead foot and bend your knees to change level. Do not bend at the waist.", explain:"Body jab. Step in, bend your knees to drop your level, and jab into the body of the bag. Other hand guards your face."},
+    "3B":{name:"Body Hook", arm:"armLead", dx:120, dy:90, label:"3B \u00b7 BODY HOOK", foot:"Lead foot pivots and knees bend to drop your level into the hook.", explain:"Body hook. Bend your knees, pivot your left foot, and hook into the side of the bag at body height."}
   };
-  var TOKEN_LABEL = {"S":"SLIP","O":"OUT","C":"CIRCLE"};
+  var TOKEN_LABEL = {"S":"SLIP","O":"OUT","C":"CIRCLE LEFT","D":"CIRCLE RIGHT","R":"ROLL","P":"PIVOT"};
   function displayCombo(combo){ return combo.map(function(n){ return TOKEN_LABEL[n] || n; }).join(" - "); }
   // Top-down foot map positions: [x, y, rotation] for lead (L) and rear (R)
   var FOOTMAP = {
@@ -279,7 +297,14 @@
     3:{lead:[172,374,-58], rear:[112,398,-42], arrow:"M150 388 Q164 398 182 390", label:"3 Hook: lead foot pivots"},
     "S":{lead:[172,374,-18], rear:[112,398,-42], arrow:"M196 356 L214 368", label:"Slip: feet stay, knees bend"},
     "O":{lead:[138,382,-18], rear:[80,404,-42], arrow:"M104 396 L82 402", label:"Step out: rear foot first"},
-    "C":{lead:[172,348,-18], rear:[112,372,-42], arrow:"M172 366 L172 352", label:"Circle: lead foot steps left"}
+    "C":{lead:[172,348,-18], rear:[112,372,-42], arrow:"M172 366 L172 352", label:"Circle left: lead foot steps left"},
+    5:{lead:[172,374,-58], rear:[112,398,-42], arrow:"M150 388 Q164 398 182 390", label:"5 Uppercut: lead foot pivots, knees bend"},
+    6:{lead:[172,374,-18], rear:[112,398,-78], arrow:"M92 412 Q104 424 122 414", label:"6 Uppercut: rear heel turns, knees bend"},
+    "D":{lead:[172,398,-18], rear:[112,414,-42], arrow:"M112 402 L112 412", label:"Circle right: rear foot steps right"},
+    "R":{lead:[172,374,-18], rear:[112,398,-42], arrow:"M188 356 Q206 376 192 394", label:"Roll: feet stay, knees bend, U shape"},
+    "P":{lead:[172,374,-80], rear:[84,368,-20], arrow:"M104 392 Q84 380 86 366", label:"Pivot: lead foot turns, rear swings round"},
+    "1B":{lead:[206,362,-18], rear:[140,390,-42], arrow:"M180 366 L202 360", label:"Body jab: step in, knees bend"},
+    "3B":{lead:[172,374,-58], rear:[112,398,-42], arrow:"M150 388 Q164 398 182 390", label:"Body hook: lead pivot, knees bend"}
   };
   var WORKOUTS = {
   1: [
@@ -331,29 +356,118 @@
      ]}
   ]
   };
+  function stdWarmup(shadowCombo, tapCombo){
+    return {type:"warmup", label:"Warm-up", seconds:300, combo:[1,2], names:"5-minute guided warm-up", cues:["Follow each warm-up move as it changes."],
+     segments:[
+       {title:"Walk + Arm Circles", instruction:"March in place. Big arm circles, forward then backward.", cue:"Loose shoulders. Reverse direction halfway through.", foot:"Feet march under your hips. Land soft.", anim:"circles", combo:[]},
+       {title:"Shoulder Rolls + Torso Turns", instruction:"Roll your shoulders. Turn your torso left and right.", cue:"Slow and easy. Breathe out as you turn.", foot:"Feet hip-width. Turn from the waist, knees soft.", anim:"rolls", combo:[]},
+       {title:"Stance Bounce + Shadow", instruction:"Boxing stance, small bounce, easy shadow combo. No bag yet.", cue:"Left foot forward, rear heel up. Hands by your cheeks.", foot:"Lead toe at the bag, rear foot at 45 degrees.", anim:"bounce", combo:shadowCombo},
+       {title:"Footwork Shadow", instruction:"Shadow the combo slow with the footwork. Step in, step out, reset.", cue:"Every rep starts and ends in stance.", foot:"In with the lead foot, out rear-foot-first.", anim:"shadow", combo:shadowCombo},
+       {title:"Light Bag Taps", instruction:"Touch the bag at about 30% power with today's combo, then reset.", cue:"Tap, do not push. Reset your feet each rep.", foot:"Reset your feet after every combo.", anim:"taps", combo:tapCombo}
+     ]};
+  }
+  function stdCooldown(){
+    return {type:"cooldown", label:"Cooldown", seconds:120, combo:[1,2], names:"Shadowboxing and stretches", cues:["Slow it right down."],
+     segments:[
+       {title:"Easy Shadow 1-2-Out", instruction:"No bag contact. Slow jab, cross, step out.", cue:"Bring your breathing down.", foot:"Easy steps. Land soft.", anim:"shadow", combo:[1,2,"O"]},
+       {title:"Calf Stretch", instruction:"Step one foot back, heel down, lean gently. Switch sides halfway.", cue:"Your calves did the footwork. Give them this.", foot:"Back heel pressed down. Front knee bent.", anim:"stretch-calf", combo:[]},
+       {title:"Chest Opener", instruction:"Clasp hands behind your back. Open your chest.", cue:"Gentle stretch. No bouncing.", foot:"Feet hip-width, stand tall.", anim:"stretch-chest", combo:[]},
+       {title:"Walk + Breathe", instruction:"Walk in place. Shake out arms, shoulders and legs.", cue:"Nice work. Log how you felt.", foot:"Shake each leg out.", anim:"rolls", combo:[]}
+     ]};
+  }
+  function makePhases(rounds){
+    var phases=[stdWarmup(rounds[0][0], rounds[0][0])];
+    rounds.forEach(function(r,i){
+      phases.push({type:"work", round:i+1, label:"Round "+(i+1), seconds:180, combo:r[0], names:r[1], focus:r[2], cues:r[3]});
+      if(i<rounds.length-1) phases.push({type:"rest", label:"Rest", seconds:60, combo:[], names:"Walk, shake your arms, sip water", cues:["Breathe slow. Shoulders down."]});
+    });
+    phases.push(stdCooldown());
+    return phases;
+  }
+  var PROGRAM = {
+    3:[
+      [[1,1,2,"O"],"Double Jab - Cross - Step Out","Second jab steps you in. Exit clean.",["First jab measures, second jab steps in.","Turn the rear heel on the cross.","Step out rear-foot-first."]],
+      [[1,2,1],"Jab - Cross - Jab","Jab again on the way out to cover your exit.",["Snap the first jab.","Cross with the rear heel turning.","Last jab as you step back to range."]],
+      [[1,"S",1],"Jab - Slip - Jab","Slip between jabs, feet planted.",["Jab, then bend the knees and slip.","Head off the centre line.","Jab again from the new position."]],
+      [[1,2,"D"],"Jab - Cross - Circle Right","New angle the other way: rear foot steps right first.",["Step in with the jab.","Cross, then rear foot steps right.","Lead foot follows. Do not cross your feet."]]
+    ],
+    4:[
+      [[1,3],"Jab - Lead Hook","Hook off the jab. Pivot the lead foot.",["Jab to set the range.","Lead heel lifts, foot pivots on the hook.","Hook compact, elbow up."]],
+      [[2,3,2],"Cross - Lead Hook - Cross","Turn, hook, turn back.",["Rear heel turns on the first cross.","Pivot into the hook.","Second cross, hands back to cheeks."]],
+      [[1,2,3,"P"],"Jab - Cross - Hook - Pivot Left","Finish the combo, pivot to a new angle.",["Build the combo light.","Pivot on the ball of the lead foot.","Rear foot swings round. Face the bag again."]],
+      [[3,2,3,"O"],"Hook - Cross - Hook - Step Out","Hooks both sides of the cross, then exit.",["Lead pivot on the first hook.","Cross through the middle.","Second hook, then step out and reset."]]
+    ],
+    5:[
+      [[1,2,5],"Jab - Cross - Lead Uppercut","New punch: bend the knees, drive the left hand up.",["Jab, cross, then drop your level a little.","Lead uppercut rises under the bag.","Palm faces you. Light power while learning."]],
+      [[1,2,6],"Jab - Cross - Rear Uppercut","Rear uppercut off the cross side.",["Set it up with the 1-2.","Bend the knees, right hand drives up.","Turn the rear heel and hips."]],
+      [[1,6,3],"Jab - Rear Uppercut - Lead Hook","Up the middle, then around the side.",["Jab to measure.","Uppercut up the middle.","Hook around the side, lead foot pivots."]],
+      [[1,2,5,2,"O"],"Jab - Cross - Lead Uppercut - Cross - Step Out","Full uppercut combo, then exit.",["Light and clean beats hard.","Knees bend for the uppercut, not the waist.","Last cross, step out, reset."]]
+    ],
+    6:[
+      [[1,2,"S",2,"O"],"Jab - Cross - Slip - Cross - Step Out","Your Workout 2 defence, cleaner and calmer.",["Slip with bent knees, feet planted.","Cross from the slipped position.","Step out and reset."]],
+      [["S",3],"Slip - Lead Hook","Slip first, hook answers.",["Slip off the centre line.","Pivot the lead foot into the hook.","Hands back to cheeks."]],
+      [[1,"R",2],"Jab - Roll Under - Cross","Roll under in a U shape, answer with the cross.",["Jab, then bend the knees and roll.","Head travels in a U, hands up.","Cross as you come up the other side."]],
+      [[1,1,"S",3,"O"],"Double Jab - Slip - Hook - Step Out","In behind the double jab, slip, hook, exit.",["Second jab steps you in.","Slip, then hook with the pivot.","Step out rear-foot-first."]]
+    ],
+    7:[
+      [["1B",2],"Body Jab - Cross","Change level with your knees, not your waist.",["Step in and bend the knees for the body jab.","Other hand guards your face.","Cross up top as you rise."]],
+      [[1,2,"3B"],"Jab - Cross - Body Hook","Head, head, body.",["1-2 up top to lift the guard.","Drop your level with bent knees.","Body hook into the side of the bag."]],
+      [["1B","3B",2],"Body Jab - Body Hook - Cross","Two to the body, finish up top.",["Body jab, stay low.","Body hook with the lead pivot.","Rise into the cross."]],
+      [[1,"1B",2,"O"],"Jab - Body Jab - Cross - Step Out","Same hand, two levels, then exit.",["Jab up top, jab to the body.","Knees bend for the level change.","Cross, step out, reset."]]
+    ],
+    8:[
+      [[1,2],"Jab - Cross, Speed","Fast hands, light power. Relaxed shoulders.",["Snap them out and back.","Breathe out on each punch.","Last 20 seconds: light fast 1-2s."]],
+      [[1,1,2],"Double Jab - Cross, Speed","Quick double jab, cross behind it.",["Tap-tap with the jab.","Cross turns the rear heel.","Shake your arms out between reps."]],
+      [[1,2,3],"Jab - Cross - Hook, Speed","Three fast, reset, go again.",["Speed comes from relaxing.","Pivot the lead foot on the hook.","Do not push the bag."]],
+      [[2,3,2,"O"],"Cross - Hook - Cross - Step Out, Speed","Fast finish, clean exit every rep.",["Turn, hook, turn.","Step out and reset fast.","Last 20 seconds: your fastest clean reps."]]
+    ],
+    9:[
+      [[1,2,3,"P"],"Jab - Cross - Hook - Pivot Left","Combo, then pivot off at an angle.",["Build it light and clean.","Pivot on the lead foot.","Face the bag from the new angle."]],
+      [[1,6,3,"C"],"Jab - Rear Uppercut - Hook - Circle Left","Up, around, then circle away.",["Uppercut up the middle.","Hook around the side.","Circle left, lead foot first."]],
+      [[1,2,"D",2],"Jab - Cross - Circle Right - Cross","Circle right and hit again from the angle.",["Rear foot steps right first.","Lead foot follows, stance stays wide.","Cross from the new angle."]],
+      [[1,2,5,2,"O"],"Jab - Cross - Lead Uppercut - Cross - Step Out","Long combo, clean exit.",["Knees bend for the uppercut.","Hands back to cheeks between punches.","Step out and reset every rep."]]
+    ],
+    10:[
+      [[1,1,2,3,"O"],"Double Jab - Cross - Hook - Step Out","Everything you have learned, in flow.",["Step in behind the double jab.","Pivot into the hook.","Step out and reset."]],
+      [[1,2,"S",2,3],"Jab - Cross - Slip - Cross - Hook","Hit, slip, hit again.",["Slip with bent knees.","Cross from the slipped position.","Hook to finish, lead foot pivots."]],
+      [[1,6,3,2,"P"],"Jab - Rear Uppercut - Hook - Cross - Pivot Left","Up, around, across, pivot away.",["Uppercut up the middle.","Hook, then cross through.","Pivot left to the new angle."]],
+      [[1,2,"3B",6,3,"O"],"Jab - Cross - Body Hook - Rear Uppercut - Hook - Step Out","Graduation combo. Light, clean, proud.",["Drop your level for the body hook.","Rise into the rear uppercut.","Last hook, step out. You did all ten."]]
+    ]
+  };
+  Object.keys(PROGRAM).forEach(function(n){ WORKOUTS[n]=makePhases(PROGRAM[n]); });
   var WORKOUT_META = {
     1:{badge:"Workout 1 \u00b7 Starter \u00b7 4 rounds \u00b7 ~24 min", title:"Workout 1: Starter", power:"Power: 50-60%", tempo:"520",
        warm:"Walk + arm circles, shoulder rolls + torso turns, shadow 1-2, bounce + shadowboxing, light bag taps."},
     2:{badge:"Workout 2 \u00b7 Footwork \u00b7 4 rounds \u00b7 ~24 min", title:"Workout 2: Footwork", power:"Power: 40-50%, form first", tempo:"700",
-       warm:"Walk + arm circles, stance bounce, step in/out, pivot practice, light bag taps with step out."}
+       warm:"Walk + arm circles, stance bounce, step in/out, pivot practice, light bag taps with step out."},
+    3:{badge:"Workout 3 \u00b7 Jab and Angles \u00b7 4 rounds \u00b7 ~24 min", title:"Workout 3: Jab and Angles", power:"Power: 45-55%", tempo:"700", warm:"Guided warm-up with shadow double jab and light bag taps."},
+    4:{badge:"Workout 4 \u00b7 Hooks and Pivots \u00b7 4 rounds \u00b7 ~24 min", title:"Workout 4: Hooks and Pivots", power:"Power: 45-55%", tempo:"700", warm:"Guided warm-up with shadow hooks and light bag taps."},
+    5:{badge:"Workout 5 \u00b7 Uppercuts \u00b7 4 rounds \u00b7 ~24 min", title:"Workout 5: Uppercuts", power:"Power: 40-50%, new punch", tempo:"700", warm:"Guided warm-up with shadow uppercuts and light bag taps."},
+    6:{badge:"Workout 6 \u00b7 Defense First \u00b7 4 rounds \u00b7 ~24 min", title:"Workout 6: Defense First", power:"Power: 40-50%", tempo:"700", warm:"Guided warm-up with shadow slips and light bag taps."},
+    7:{badge:"Workout 7 \u00b7 Body Work \u00b7 4 rounds \u00b7 ~24 min", title:"Workout 7: Body Work", power:"Power: 45-55%", tempo:"700", warm:"Guided warm-up with shadow body punches and light bag taps."},
+    8:{badge:"Workout 8 \u00b7 Speed and Volume \u00b7 4 rounds \u00b7 ~24 min", title:"Workout 8: Speed and Volume", power:"Power: 40-50%, fast hands", tempo:"520", warm:"Guided warm-up building to light fast bag taps."},
+    9:{badge:"Workout 9 \u00b7 Angles and Exits \u00b7 4 rounds \u00b7 ~24 min", title:"Workout 9: Angles and Exits", power:"Power: 50-60%", tempo:"520", warm:"Guided warm-up with shadow angles and light bag taps."},
+    10:{badge:"Workout 10 \u00b7 Full Combo \u00b7 4 rounds \u00b7 ~24 min", title:"Workout 10: Full Combo", power:"Power: 50-65%, form first", tempo:"520", warm:"Guided warm-up with shadow combos and light bag taps."}
   };
-  var initialWorkout = (new URLSearchParams(window.location.search).get("workout") === "2") ? 2 : 1;
+  var initialWorkout = Math.min(10, Math.max(1, parseInt(new URLSearchParams(window.location.search).get("workout"),10) || 1));
   var currentWorkout = initialWorkout;
   var PHASES = WORKOUTS[currentWorkout];
-  var GUIDE_MOVES = {
-    1:[1,2,3],
-    2:[1,2,3,"S","O","C"]
-  };
+  function guideMoves(n){
+    var seen={}, moves=[];
+    WORKOUTS[n].filter(function(p){return p.type==="work";}).forEach(function(p){
+      p.combo.forEach(function(m){ if(!seen[m]){ seen[m]=true; moves.push(m); } });
+    });
+    return moves;
+  }
   function briefingLines(n){
     var lines=[
       "Welcome to Workout "+n+". I will explain the moves first, then call every punch while you train.",
       "Your stance: left foot forward, toe pointing at the bag. Right foot behind you at forty-five degrees, heel slightly raised. Knees soft, hands by your cheeks."
     ];
-    GUIDE_MOVES[n].forEach(function(m){ lines.push(PUNCH[m].explain); });
-    if(n===2) lines.push("Watch the floor cross in the foot map. Right is step in, left is step out, up is circle left. The centre is home base.");
+    guideMoves(n).forEach(function(m){ lines.push(PUNCH[m].explain); });
+    if(n>=2) lines.push("Watch the floor cross in the foot map. Right is step in, left is step out, up is circle left. The centre is home base.");
     lines.push("We start with a five minute warm-up, then four rounds of three minutes with one minute rest. Before each round I will explain that round's combo during your rest.");
-    lines.push(n===2 ? "Keep power light, forty to fifty percent. Form first. Hands back to your cheeks after every punch."
-                     : "Keep power at fifty to sixty percent while you learn form. Hands back to your cheeks after every punch.");
+    lines.push("Power for this workout: "+WORKOUT_META[n].power.replace("Power: ","")+". Form first. Hands back to your cheeks after every punch.");
     lines.push("Warm-up starting now. Follow my voice.");
     return lines;
   }
@@ -372,6 +486,25 @@
 
   // Round dots + list (rebuilt when the workout changes)
   try{ if(window.localStorage && localStorage.getItem("obc-guide")==="off") state.guide=false; }catch(e){}
+  state.doneWorkouts=[];
+  try{ var savedDone=JSON.parse(localStorage.getItem("obc-done")||"[]"); if(Array.isArray(savedDone)) state.doneWorkouts=savedDone.filter(function(n){return n>=1&&n<=10;}); }catch(e){}
+  function saveDone(){ try{ localStorage.setItem("obc-done", JSON.stringify(state.doneWorkouts)); }catch(e){} }
+  // Optional deep link seed, e.g. ?workout=3&done=1,2 marks earlier workouts complete
+  try{
+    var doneParam=new URLSearchParams(window.location.search).get("done");
+    if(doneParam){
+      doneParam.split(",").forEach(function(x){ var n=parseInt(x,10); if(n>=1&&n<=10&&state.doneWorkouts.indexOf(n)<0) state.doneWorkouts.push(n); });
+      state.doneWorkouts.sort(function(a,b){return a-b;}); saveDone();
+    }
+  }catch(e){}
+  function nextUndone(){ for(var i=1;i<=10;i++){ if(state.doneWorkouts.indexOf(i)<0) return i; } return null; }
+  function markDone(n, done){
+    var i=state.doneWorkouts.indexOf(n);
+    if(done && i<0) state.doneWorkouts.push(n);
+    if(!done && i>=0) state.doneWorkouts.splice(i,1);
+    state.doneWorkouts.sort(function(a,b){return a-b;});
+    saveDone();
+  }
   var dotsEl=$("roundDots"), listEl=$("roundList");
   function buildWorkoutUI(){
     dotsEl.innerHTML=""; listEl.innerHTML="";
@@ -379,9 +512,29 @@
     $("workoutBadge").textContent=meta.badge;
     $("workoutTitle").textContent=meta.title;
     $("powerChip").textContent=meta.power;
-    $("w1Btn").setAttribute("aria-pressed", currentWorkout===1 ? "true" : "false");
-    $("w2Btn").setAttribute("aria-pressed", currentWorkout===2 ? "true" : "false");
-    $("guideList").innerHTML = GUIDE_MOVES[currentWorkout].map(function(m){
+    var sel=$("workoutSel");
+    sel.innerHTML="";
+    for(var wn=1; wn<=10; wn++){
+      var opt=document.createElement("option"); opt.value=wn;
+      opt.textContent="Workout "+wn+" \u00b7 "+WORKOUT_META[wn].title.split(": ")[1]+(state.doneWorkouts.indexOf(wn)>=0 ? " \u2713 done" : "");
+      sel.appendChild(opt);
+    }
+    sel.value=String(currentWorkout);
+    var chips=$("progressChips"); chips.innerHTML="";
+    for(var cn=1; cn<=10; cn++){
+      (function(cn){
+        var chip=document.createElement("button");
+        chip.className="pchip"+(state.doneWorkouts.indexOf(cn)>=0 ? " done" : "")+(cn===currentWorkout ? " current" : "");
+        chip.textContent=state.doneWorkouts.indexOf(cn)>=0 ? cn+"\u2713" : String(cn);
+        chip.title="Workout "+cn+": "+WORKOUT_META[cn].title.split(": ")[1];
+        chip.addEventListener("click", function(){ selectWorkout(cn); });
+        chips.appendChild(chip);
+      })(cn);
+    }
+    var nxt=nextUndone();
+    $("nextWorkoutBtn").textContent = nxt ? "Next: Workout "+nxt : "All 10 done";
+    $("markDoneBtn").textContent = state.doneWorkouts.indexOf(currentWorkout)>=0 ? "Done \u2713" : "Mark done";
+    $("guideList").innerHTML = guideMoves(currentWorkout).map(function(m){
       return "<li><b>"+PUNCH[m].label+"</b> — "+PUNCH[m].explain+"</li>";
     }).join("");
     $("guideCard").style.display = state.guide ? "" : "none";
@@ -459,6 +612,12 @@
     else if(n==="S"){ $("boxer").style.transform="translate(16px,14px) rotate(4deg)"; }
     else if(n==="O"){ $("boxer").style.transform="translate(-28px,0px)"; }
     else if(n==="C"){ $("boxer").style.transform="translate(-10px,8px)"; }
+    else if(n===5 || n==="3B"){ $("shoeLead").style.transform="rotate(-42deg)"; $("shoeLead").style.transformOrigin="254px 312px"; $("boxer").style.transform="translate(0px,8px)"; }
+    else if(n===6){ $("shoeRear").style.transform="rotate(-38deg)"; $("shoeRear").style.transformOrigin="170px 312px"; $("boxer").style.transform="translate(0px,8px)"; }
+    else if(n==="D"){ $("boxer").style.transform="translate(10px,8px)"; }
+    else if(n==="R"){ $("boxer").style.transform="translate(6px,18px) rotate(-5deg)"; }
+    else if(n==="P"){ $("boxer").style.transform="translate(-8px,0px) rotate(-8deg)"; $("shoeLead").style.transform="rotate(-55deg)"; $("shoeLead").style.transformOrigin="254px 312px"; }
+    else if(n==="1B"){ $("legLead").style.transform="translate(20px,0px)"; $("shoeLead").style.transform="translate(20px,0px)"; $("boxer").style.transform="translate(0px,10px)"; }
     setFootMap(n);
   }
   function throwPunch(n, contact){
@@ -614,7 +773,11 @@
     if(state.idx >= PHASES.length-1){
       state.done=true; state.running=false;
       if(state.tickTimer) clearInterval(state.tickTimer);
-      beep(990,300); speak("Workout complete. Nice work.");
+      markDone(currentWorkout, true);
+      beep(990,300);
+      var nxtDone=nextUndone();
+      speak("Workout "+currentWorkout+" complete. Nice work."+(nxtDone ? " Next up is Workout "+nxtDone+", "+WORKOUT_META[nxtDone].title.split(": ")[1]+"." : " That is all ten workouts done. Incredible."));
+      buildWorkoutUI();
       render(); return;
     }
     state.idx++; state.seconds=PHASES[state.idx].seconds; state.cueIdx=0;
@@ -694,12 +857,14 @@
     render();
   }
   function selectWorkout(n){
+    n=Math.min(10, Math.max(1, n|0));
     if(n===currentWorkout && state.idx===0 && !state.running){ buildWorkoutUI(); render(); return; }
     pause();
     currentWorkout=n; PHASES=WORKOUTS[n];
     state.idx=0; state.seconds=PHASES[0].seconds; state.done=false; state.cueIdx=0; state.segIdx=-1; state.briefedFor=null;
     state.footCue = n===2 ? "Workout 2 is feet first: stance, step in, pivot, step out." : "Lead foot forward, rear heel up, knees soft.";
     tempoSel.value=WORKOUT_META[n].tempo;
+    try{ history.replaceState(null,"","?workout="+n); }catch(e){}
     buildWorkoutUI(); render();
     speak("Workout "+n+". "+WORKOUT_META[n].title.split(": ")[1]+". Press start when ready.");
   }
@@ -716,8 +881,13 @@
   }
   $("guideBtn").addEventListener("click", function(){ setGuide(!state.guide, true); });
   $("skipGuideBtn").addEventListener("click", function(){ if(state.briefing) endBriefing(true); });
-  $("w1Btn").addEventListener("click", function(){ selectWorkout(1); });
-  $("w2Btn").addEventListener("click", function(){ selectWorkout(2); });
+  $("workoutSel").addEventListener("change", function(){ selectWorkout(parseInt(this.value,10)); });
+  $("nextWorkoutBtn").addEventListener("click", function(){ var nxt=nextUndone(); if(nxt) selectWorkout(nxt); else speak("All ten workouts are done. Pick any workout to repeat."); });
+  $("markDoneBtn").addEventListener("click", function(){
+    var isDone=state.doneWorkouts.indexOf(currentWorkout)>=0;
+    markDone(currentWorkout, !isDone); buildWorkoutUI(); render();
+    speak(isDone ? "Workout "+currentWorkout+" marked not done." : "Workout "+currentWorkout+" marked done. Nice work.");
+  });
   startBtn.addEventListener("click", start);
   $("pauseBtn").addEventListener("click", pause);
   $("resetBtn").addEventListener("click", reset);
@@ -761,8 +931,12 @@
     if(/ (resume|continue|start|go) /.test(text)){ if(!state.running && !state.done){ beep(880,150); start(); } return; }
     if(/ skip (phase|round) /.test(text) || / skip /.test(text) && !currentSegment()){ speak("Skipping phase."); nextPhase(); return; }
     if(/ (next|skip) /.test(text)){ speak("Next."); advanceSegment(); return; }
-    if(/ workout (two|2) /.test(text)){ selectWorkout(2); return; }
-    if(/ workout (one|1) /.test(text)){ selectWorkout(1); return; }
+    var wMatch=text.match(/ workout (one|two|three|four|five|six|seven|eight|nine|ten|10|[1-9]) /);
+    if(wMatch){
+      var words={one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10};
+      selectWorkout(words[wMatch[1]] || parseInt(wMatch[1],10)); return;
+    }
+    if(/ next workout /.test(text)){ var nxtV=nextUndone(); if(nxtV) selectWorkout(nxtV); return; }
     if(/ reset /.test(text)){ reset(); speak("Reset. Ready when you are."); return; }
     if(/ time /.test(text) || / how long /.test(text)){ timeReport(); return; }
     if(/ guide off /.test(text)){ setGuide(false, true); return; }
