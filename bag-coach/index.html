@@ -82,6 +82,16 @@
   #legLead,#legRear,#shoeLead,#shoeRear{transition:transform .18s ease-out}
   #footLeadMap,#footRearMap{transition:transform .25s ease-out}
   #boxer{transition:transform .18s ease-out}
+  #guideBtn[aria-pressed="true"]{background:var(--good);color:#052e1f;border-color:transparent}
+  #briefing{display:none;margin:12px;padding:14px;border:1px solid rgba(52,211,153,.55);background:rgba(52,211,153,.09);border-radius:14px}
+  #briefing.show{display:block}
+  #briefing h3{margin:0 0 8px;font-size:17px;color:var(--good)}
+  #briefingText{font-size:15px;line-height:1.55;color:var(--text)}
+  #briefingText li{margin:4px 0}
+  #briefingText ul{margin:6px 0;padding-left:20px}
+  #skipGuideBtn{margin-top:10px;min-height:54px;width:100%;font-size:16px}
+  .guideList{margin:8px 0 0;padding-left:18px;color:var(--muted);font-size:14px;line-height:1.55}
+  .guideList b{color:var(--text)}
 </style>
 </head>
 <body>
@@ -171,6 +181,11 @@
         </g>
       </svg>
 
+      <div id="briefing" role="status">
+        <h3 id="briefingTitle">Newcomer guide</h3>
+        <div id="briefingText"></div>
+        <button id="skipGuideBtn" class="primary">Skip guide, start now</button>
+      </div>
       <div id="footCue"><span>FEET:</span> <span id="footCueText" style="color:var(--text)">Lead foot forward, rear heel up, knees soft.</span></div>
       <div class="timerwrap">
         <div id="timer">03:00</div>
@@ -193,6 +208,7 @@
           </select>
         </label>
         <button id="voiceTestBtn">Test voice</button>
+        <button id="guideBtn" aria-pressed="true">Newcomer guide: On</button>
         <button id="micBtn" aria-pressed="false">Enable voice commands</button>
         <button id="fsBtn">Fullscreen</button>
         <label style="display:flex;align-items:center;gap:6px;font-size:14px;color:var(--muted)">Tempo
@@ -205,7 +221,7 @@
       </div>
       <div style="text-align:center;padding:0 12px 6px"><span id="micStatus">Voice commands off. Tap Enable before putting gloves on, then just speak.</span></div>
       <div class="cmds" aria-label="Voice commands">
-        <span>Say <b>"pause"</b></span><span><b>"resume"</b></span><span><b>"next"</b></span><span><b>"skip phase"</b></span><span><b>"time"</b></span><span><b>"slow"</b> / <b>"normal"</b> / <b>"fast"</b></span><span><b>"reset"</b></span>
+        <span>Say <b>"pause"</b></span><span><b>"resume"</b></span><span><b>"next"</b></span><span><b>"skip phase"</b></span><span><b>"time"</b></span><span><b>"slow"</b> / <b>"normal"</b> / <b>"fast"</b></span><span><b>"reset"</b></span><span><b>"guide on"</b> / <b>"guide off"</b></span>
       </div>
       <div style="text-align:center;padding:0 12px 14px;color:var(--muted);font-size:13px">Glove backup: tap the big timer area with a knuckle to pause or resume.</div>
     </div>
@@ -222,6 +238,11 @@
       <span class="chip"><b>OUT</b> Step out</span>
       <span class="chip"><b>CIRCLE</b> Angle left</span>
       <span class="chip" id="powerChip">Power: 50-60%</span>
+    </div>
+    <div id="guideCard">
+      <h2 style="margin-top:16px">Newcomer guide</h2>
+      <p style="color:var(--muted);line-height:1.55;font-size:14px;margin:0">On by default. The voice explains every move before the workout and before each round, then calls each punch as you throw it. Turn it off with the Newcomer guide button or say "guide off".</p>
+      <ul class="guideList" id="guideList"></ul>
     </div>
     <div class="safety">
       <b>Train smart:</b> keep power light while you learn form. Hands back to your cheeks after every punch, wrists straight, breathe out on impact. Stop if you feel dizzy, nauseous, chest pain, or sharp wrist or shoulder pain. This is general fitness information, not medical advice.
@@ -241,12 +262,12 @@
 (function(){
   "use strict";
   var PUNCH = {
-    1:{name:"Jab", arm:"armLead", dx:150, dy:34, label:"1 \u00b7 JAB", foot:"Lead foot steps in toward the bag. Rear foot follows the same distance. Stance stays wide."},
-    2:{name:"Cross", arm:"armRear", dx:158, dy:26, label:"2 \u00b7 CROSS", foot:"Rear heel lifts and turns out, like squashing a bug. Lead foot stays planted."},
-    3:{name:"Lead Hook", arm:"armLead", dx:132, dy:52, label:"3 \u00b7 HOOK", foot:"Lead heel lifts and the lead foot pivots. Knee turns in with the hook."},
-    "S":{name:"Slip", arm:null, label:"SLIP", foot:"Feet stay planted. Bend your knees, shift weight to the rear foot, head off the centre line."},
-    "O":{name:"Step Out", arm:null, label:"STEP OUT", foot:"Rear foot steps back first, lead foot follows. Same stance, never cross your feet."},
-    "C":{name:"Circle Left", arm:null, label:"CIRCLE LEFT", foot:"Lead foot steps left, rear foot follows. Keep your stance width, do not cross your feet."}
+    1:{name:"Jab", arm:"armLead", dx:150, dy:34, label:"1 \u00b7 JAB", foot:"Lead foot steps in toward the bag. Rear foot follows the same distance. Stance stays wide.", explain:"1, jab. Left hand straight out and straight back to your cheek. Step in with your left foot."},
+    2:{name:"Cross", arm:"armRear", dx:158, dy:26, label:"2 \u00b7 CROSS", foot:"Rear heel lifts and turns out, like squashing a bug. Lead foot stays planted.", explain:"2, cross. Right hand straight across, turn your right heel out and rotate your hips."},
+    3:{name:"Lead Hook", arm:"armLead", dx:132, dy:52, label:"3 \u00b7 HOOK", foot:"Lead heel lifts and the lead foot pivots. Knee turns in with the hook.", explain:"3, lead hook. Left arm bent like a hook, swing it around the side of the bag and pivot your left foot."},
+    "S":{name:"Slip", arm:null, label:"SLIP", foot:"Feet stay planted. Bend your knees, shift weight to the rear foot, head off the centre line.", explain:"Slip. Bend your knees and move your head off the centre line. Feet stay planted, do not lean at the waist."},
+    "O":{name:"Step Out", arm:null, label:"STEP OUT", foot:"Rear foot steps back first, lead foot follows. Same stance, never cross your feet.", explain:"Step out. Right foot steps back first, left foot follows. Same stance, hands up."},
+    "C":{name:"Circle Left", arm:null, label:"CIRCLE LEFT", foot:"Lead foot steps left, rear foot follows. Keep your stance width, do not cross your feet.", explain:"Circle left. Left foot steps to your left, right foot follows. New angle, still facing the bag."}
   };
   var TOKEN_LABEL = {"S":"SLIP","O":"OUT","C":"CIRCLE"};
   function displayCombo(combo){ return combo.map(function(n){ return TOKEN_LABEL[n] || n; }).join(" - "); }
@@ -319,13 +340,38 @@
   var initialWorkout = (new URLSearchParams(window.location.search).get("workout") === "2") ? 2 : 1;
   var currentWorkout = initialWorkout;
   var PHASES = WORKOUTS[currentWorkout];
+  var GUIDE_MOVES = {
+    1:[1,2,3],
+    2:[1,2,3,"S","O","C"]
+  };
+  function briefingLines(n){
+    var lines=[
+      "Welcome to Workout "+n+". I will explain the moves first, then call every punch while you train.",
+      "Your stance: left foot forward, toe pointing at the bag. Right foot behind you at forty-five degrees, heel slightly raised. Knees soft, hands by your cheeks."
+    ];
+    GUIDE_MOVES[n].forEach(function(m){ lines.push(PUNCH[m].explain); });
+    if(n===2) lines.push("Watch the floor cross in the foot map. Right is step in, left is step out, up is circle left. The centre is home base.");
+    lines.push("We start with a five minute warm-up, then four rounds of three minutes with one minute rest. Before each round I will explain that round's combo during your rest.");
+    lines.push(n===2 ? "Keep power light, forty to fifty percent. Form first. Hands back to your cheeks after every punch."
+                     : "Keep power at fifty to sixty percent while you learn form. Hands back to your cheeks after every punch.");
+    lines.push("Warm-up starting now. Follow my voice.");
+    return lines;
+  }
+  function roundExplain(phase){
+    var seen={}, parts=["Next, "+phase.label+". "+phase.names+"."];
+    phase.combo.forEach(function(m){ if(!seen[m]){ seen[m]=true; parts.push(PUNCH[m].explain); } });
+    if(phase.focus) parts.push(phase.focus);
+    parts.push("I will call each move as it comes. Breathe, shake your arms out.");
+    return parts.join(" ");
+  }
   var $ = function(id){ return document.getElementById(id); };
   var stage=$("stage"), timerEl=$("timer"), comboEl=$("combo"), namesEl=$("comboNames"), cueEl=$("cue"),
       phaseEl=$("phaseLabel"), fillEl=$("progressFill"), startBtn=$("startBtn"), voiceSel=$("voiceSel"),
       tempoSel=$("tempoSel"), punchLabel=$("punchLabel");
-  var state = { idx:0, seconds:PHASES[0].seconds, running:false, done:false, cueIdx:0, segIdx:-1, comboTimer:null, tickTimer:null, animTimer:null, wakeLock:null, footCue:"Lead foot forward, rear heel up, knees soft." };
+  var state = { idx:0, seconds:PHASES[0].seconds, running:false, done:false, cueIdx:0, segIdx:-1, comboTimer:null, tickTimer:null, animTimer:null, wakeLock:null, footCue:"Lead foot forward, rear heel up, knees soft.", guide:true, briefedFor:null, briefing:false, briefingTimers:[] };
 
   // Round dots + list (rebuilt when the workout changes)
+  try{ if(window.localStorage && localStorage.getItem("obc-guide")==="off") state.guide=false; }catch(e){}
   var dotsEl=$("roundDots"), listEl=$("roundList");
   function buildWorkoutUI(){
     dotsEl.innerHTML=""; listEl.innerHTML="";
@@ -335,6 +381,10 @@
     $("powerChip").textContent=meta.power;
     $("w1Btn").setAttribute("aria-pressed", currentWorkout===1 ? "true" : "false");
     $("w2Btn").setAttribute("aria-pressed", currentWorkout===2 ? "true" : "false");
+    $("guideList").innerHTML = GUIDE_MOVES[currentWorkout].map(function(m){
+      return "<li><b>"+PUNCH[m].label+"</b> — "+PUNCH[m].explain+"</li>";
+    }).join("");
+    $("guideCard").style.display = state.guide ? "" : "none";
     var warmRow=document.createElement("div"); warmRow.className="round"; warmRow.id="warmup-row";
     warmRow.innerHTML="<b>Warm-up</b> \u00b7 5 minutes<small>"+meta.warm+"</small>";
     listEl.appendChild(warmRow);
@@ -359,8 +409,21 @@
     }catch(e){}
   }
   function speakPunch(n){
-    if(voiceMode()!=="full") return;
+    if(voiceMode()!=="full" && !state.guide) return;
+    if(voiceMode()==="off") return;
+    if(state.seconds<=10 && PHASES[state.idx].type==="work") return; // let countdown be heard
+    var cs=currentSegment();
+    if(cs && cs.elapsedInSeg<6) return; // let the segment instruction finish first
     speak(PUNCH[n].name, true);
+  }
+  function speakQueued(text){
+    if(voiceMode()==="off" || !("speechSynthesis" in window)) return;
+    try{
+      var u=new SpeechSynthesisUtterance(text); u.rate=1.02; u.pitch=1.0;
+      var voices=window.speechSynthesis.getVoices();
+      for(var i=0;i<voices.length;i++){ if(/^en[-_]/i.test(voices[i].lang)){ u.voice=voices[i]; break; } }
+      window.speechSynthesis.speak(u);
+    }catch(e){}
   }
   function beep(freq, dur){
     try{
@@ -519,7 +582,11 @@
   function announcePhase(){
     var phase=PHASES[state.idx];
     if(phase.type==="work") speak(phase.label+". "+phase.names+". "+(phase.focus ? phase.focus+" " : "")+phase.cues[0]);
-    else if(phase.type==="rest") speak("Rest. Walk, shake your arms, breathe.");
+    else if(phase.type==="rest"){
+      speak("Rest. Walk, shake your arms, breathe.");
+      var next=PHASES[state.idx+1];
+      if(state.guide && next && next.type==="work") speakQueued(roundExplain(next));
+    }
     else if(phase.type==="warmup") speak("Warm up. Five minutes. Walk in place and arm circles.");
     else if(phase.type==="cooldown") speak("Cooldown. Easy shadow boxing, then stretches.");
   }
@@ -527,15 +594,19 @@
     var phase=PHASES[state.idx], s=state.seconds;
     if(s===30){
       if(phase.type==="work") speak("Thirty seconds left. "+phase.names+".");
-      else if(phase.type==="rest") speak("Thirty seconds of rest left.");
+      else if(phase.type==="rest") speakQueued("Thirty seconds of rest left.");
     }
     if(s===10){
-      if(phase.type==="rest") speak("Ten seconds. Get ready. Next round coming up.");
+      if(phase.type==="rest") speakQueued("Ten seconds. Get ready. Next round coming up.");
       else speak("Ten seconds.");
     }
     if(s>0 && s<=3) speak(String(s));
     if(s>0 && s%30===0 && s!==30 && phase.combo.length && !phase.segments){
-      speak(phase.cues[state.cueIdx % phase.cues.length]);
+      if(!state.guide) speak(phase.cues[state.cueIdx % phase.cues.length]); // guide mode: punch callouts take priority
+    }
+    if(state.guide && phase.type==="warmup" && s===45){
+      var r1=PHASES[state.idx+1];
+      if(r1 && r1.type==="work") speakQueued("Warm-up nearly done. "+roundExplain(r1));
     }
   }
   function nextPhase(){
@@ -569,8 +640,41 @@
   function requestWake(){
     try{ if(navigator.wakeLock && !state.wakeLock){ navigator.wakeLock.request("screen").then(function(w){ state.wakeLock=w; }).catch(function(){}); } }catch(e){}
   }
+  function clearBriefingTimers(){
+    state.briefingTimers.forEach(function(t){ clearTimeout(t); });
+    state.briefingTimers=[];
+  }
+  function endBriefing(startWorkout){
+    clearBriefingTimers();
+    state.briefing=false;
+    $("briefing").classList.remove("show");
+    if("speechSynthesis" in window) window.speechSynthesis.cancel();
+    if(startWorkout) start();
+  }
+  function runBriefing(){
+    state.briefing=true;
+    state.briefedFor=currentWorkout;
+    var lines=briefingLines(currentWorkout);
+    $("briefingTitle").textContent="Newcomer guide · Workout "+currentWorkout+" moves";
+    $("briefingText").innerHTML="<ul>"+lines.map(function(l){ return "<li>"+l+"</li>"; }).join("")+"</ul>";
+    $("briefing").classList.add("show");
+    if(voiceMode()==="off" || !("speechSynthesis" in window)){ endBriefing(true); return; }
+    window.speechSynthesis.cancel();
+    var delay=400;
+    lines.forEach(function(line){
+      var t=setTimeout(function(){ if(state.briefing) speakQueued(line); }, delay);
+      state.briefingTimers.push(t);
+      delay += Math.max(2600, line.length*62); // ~spoken pace at rate 1.02, with a breath between lines
+    });
+    var done=setTimeout(function(){ if(state.briefing) endBriefing(true); }, delay+600);
+    state.briefingTimers.push(done);
+  }
   function start(){
     if(state.done) return;
+    if(state.briefing){ endBriefing(true); return; }
+    if(state.guide && state.briefedFor!==currentWorkout && state.idx===0 && state.seconds===PHASES[0].seconds && !state.running){
+      runBriefing(); return;
+    }
     if(!state.running){
       state.running=true; requestWake();
       state.tickTimer=setInterval(tick,1000);
@@ -578,13 +682,14 @@
     }
   }
   function pause(){
+    if(state.briefing) endBriefing(false);
     state.running=false; stopCombo(); stopAnim(); state.segIdx=-1;
     if(state.tickTimer) clearInterval(state.tickTimer);
     if("speechSynthesis" in window) window.speechSynthesis.cancel();
     render();
   }
   function reset(){
-    pause(); state.idx=0; state.seconds=PHASES[0].seconds; state.done=false; state.cueIdx=0;
+    pause(); state.idx=0; state.seconds=PHASES[0].seconds; state.done=false; state.cueIdx=0; state.briefedFor=null;
     state.footCue = currentWorkout===2 ? "Workout 2 is feet first: stance, step in, pivot, step out." : "Lead foot forward, rear heel up, knees soft.";
     render();
   }
@@ -592,12 +697,25 @@
     if(n===currentWorkout && state.idx===0 && !state.running){ buildWorkoutUI(); render(); return; }
     pause();
     currentWorkout=n; PHASES=WORKOUTS[n];
-    state.idx=0; state.seconds=PHASES[0].seconds; state.done=false; state.cueIdx=0; state.segIdx=-1;
+    state.idx=0; state.seconds=PHASES[0].seconds; state.done=false; state.cueIdx=0; state.segIdx=-1; state.briefedFor=null;
     state.footCue = n===2 ? "Workout 2 is feet first: stance, step in, pivot, step out." : "Lead foot forward, rear heel up, knees soft.";
     tempoSel.value=WORKOUT_META[n].tempo;
     buildWorkoutUI(); render();
     speak("Workout "+n+". "+WORKOUT_META[n].title.split(": ")[1]+". Press start when ready.");
   }
+  function setGuide(on, announce){
+    state.guide=on;
+    try{ if(window.localStorage) localStorage.setItem("obc-guide", on ? "on" : "off"); }catch(e){}
+    var btn=$("guideBtn");
+    btn.textContent="Newcomer guide: "+(on ? "On" : "Off");
+    btn.setAttribute("aria-pressed", on ? "true" : "false");
+    voiceSel.value = on ? "full" : "coach";
+    if(!on && state.briefing) endBriefing(false);
+    buildWorkoutUI(); render();
+    if(announce) speak(on ? "Newcomer guide on. I will explain the moves and call every punch." : "Newcomer guide off. Coach voice only.");
+  }
+  $("guideBtn").addEventListener("click", function(){ setGuide(!state.guide, true); });
+  $("skipGuideBtn").addEventListener("click", function(){ if(state.briefing) endBriefing(true); });
   $("w1Btn").addEventListener("click", function(){ selectWorkout(1); });
   $("w2Btn").addEventListener("click", function(){ selectWorkout(2); });
   startBtn.addEventListener("click", start);
@@ -610,7 +728,7 @@
   });
   $("voiceTestBtn").addEventListener("click", function(){
     if(voiceMode()==="off") voiceSel.value="coach";
-    speak("Open Bag Coach. Workout "+currentWorkout+". Hands back to your cheeks, feet back to stance.");
+    speak("Open Bag Coach. Workout "+currentWorkout+". Newcomer guide "+(state.guide?"on":"off")+". Jab, cross, hook. Hands back to your cheeks.");
   });
   // Voice commands (hands-free with gloves on)
   var micBtn=$("micBtn"), micStatus=$("micStatus");
@@ -647,6 +765,8 @@
     if(/ workout (one|1) /.test(text)){ selectWorkout(1); return; }
     if(/ reset /.test(text)){ reset(); speak("Reset. Ready when you are."); return; }
     if(/ time /.test(text) || / how long /.test(text)){ timeReport(); return; }
+    if(/ guide off /.test(text)){ setGuide(false, true); return; }
+    if(/ guide on /.test(text)){ setGuide(true, true); return; }
     if(/ voice off /.test(text)){ voiceSel.value="off"; if("speechSynthesis" in window) window.speechSynthesis.cancel(); setMicStatus("Voice prompts off. <span class='live'>Listening</span> for commands. Say \"voice on\" to restore prompts."); return; }
     if(/ voice on /.test(text)){ voiceSel.value="coach"; speak("Voice prompts on."); return; }
   }
@@ -705,6 +825,7 @@
     if(e.code==="Space"){ e.preventDefault(); state.running ? pause() : start(); }
   });
   tempoSel.value=WORKOUT_META[currentWorkout].tempo;
+  setGuide(state.guide, false);
   if(currentWorkout===2) state.footCue="Workout 2 is feet first: stance, step in, pivot, step out.";
   buildWorkoutUI();
   render();
